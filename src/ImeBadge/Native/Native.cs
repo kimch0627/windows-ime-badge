@@ -104,6 +104,21 @@ static class Native
     [DllImport("gdi32.dll")] public static extern IntPtr SelectObject(IntPtr hDC, IntPtr hObj);
     [DllImport("gdi32.dll")] public static extern bool DeleteObject(IntPtr hObj);
     [DllImport("user32.dll")] public static extern bool DestroyIcon(IntPtr hIcon);
+
+    // ── 창 캡처(커서를 화면에서 찾기, ScreenCaret) ──
+    [StructLayout(LayoutKind.Sequential)]
+    public struct BITMAPINFOHEADER
+    {
+        public int biSize, biWidth, biHeight;
+        public short biPlanes, biBitCount;
+        public int biCompression, biSizeImage, biXPelsPerMeter, biYPelsPerMeter, biClrUsed, biClrImportant;
+    }
+    [DllImport("gdi32.dll")]
+    public static extern IntPtr CreateDIBSection(IntPtr hdc, ref BITMAPINFOHEADER bmi, uint usage, out IntPtr bits, IntPtr section, uint offset);
+    /// <summary>창의 내용을 DC 에 그린다. 다른 창에 가려져 있어도 그 창 자신의 내용만 얻는다.</summary>
+    [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr hwnd, IntPtr hdc, uint flags);
+    public const uint PW_CLIENTONLY = 0x1, PW_RENDERFULLCONTENT = 0x2;   // RENDERFULLCONTENT: DirectX·DirectComposition 으로 그리는 창도 담는다
+
     [DllImport("user32.dll")]
     public static extern bool UpdateLayeredWindow(IntPtr hwnd, IntPtr hdcDst,
         ref POINT pptDst, ref SIZE psize, IntPtr hdcSrc, ref POINT pptSrc, uint crKey,

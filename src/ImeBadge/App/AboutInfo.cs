@@ -66,6 +66,7 @@ static class AboutInfo
         if (s.FocusStealWarning) on.Add("focus steal");
         if (s.ShowSelection) on.Add("selection");
         if (s.PasswordWarning) on.Add("password");
+        if (s.HerdrScreenCaret) on.Add("herdr screen caret");
         return on.Count == 0 ? Strings.Get("diag.none") : string.Join(", ", on);
     }
 
