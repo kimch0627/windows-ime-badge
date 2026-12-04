@@ -147,6 +147,51 @@ public sealed class BlockCursorTests
     }
 
     [Fact]
+    public void FindsBlockCursorWhoseGlyphTouchesOneEdge()
+    {
+        // Measured in herdr: the "P" under the cursor is anti-aliased and reaches the right edge column for six rows.
+        var px = Canvas();
+        Fill(px, 100, 50, 9, 20, Fg);
+        Fill(px, 101, 54, 8, 2, 0x2E3438);
+        Fill(px, 101, 56, 8, 4, 0x3970A8);
+        Fill(px, 101, 60, 3, 6, 0x251E1D);
+
+        Assert.Equal(new Rectangle(100, 50, 9, 20), BlockCursor.Find(px, W, H)?.Rect);
+    }
+
+    // Claude Code's status line draws progress bars whose filled cells are cursor-sized blocks: a #585858 cell
+    // followed by a #303030 track, below the prompt.
+    const int BarFill = 0x585858, BarTrack = 0x303030;
+
+    static int[] PromptAboveProgressBar()
+    {
+        var px = Canvas();
+        Glyphs(px, 10, 20, 30, Fg);
+        Glyphs(px, 10, 60, 30, Fg);
+        Fill(px, 100, 100, 9, 20, Fg);              // the cursor on the prompt
+        Fill(px, 120, 160, 9, 20, BarFill);         // the progress bar, lower on screen
+        Fill(px, 129, 160, 200, 20, BarTrack);
+        return px;
+    }
+
+    [Fact]
+    public void PrefersTheTextColouredBlockOverALowerProgressBarCell()
+    {
+        var hit = BlockCursor.Find(PromptAboveProgressBar(), W, H);
+
+        Assert.Equal(new Rectangle(100, 100, 9, 20), hit?.Rect);
+        Assert.Equal(2, hit?.Candidates);
+    }
+
+    [Fact]
+    public void LeavesAProgressBarCellPickedEarlier()
+    {
+        var hit = BlockCursor.Find(PromptAboveProgressBar(), W, H, previous: new Rectangle(120, 160, 9, 20), previousColor: BarFill);
+
+        Assert.Equal(new Rectangle(100, 100, 9, 20), hit?.Rect);
+    }
+
+    [Fact]
     public void FindsWideCursorOverCjkCharacter()
     {
         var px = Canvas();

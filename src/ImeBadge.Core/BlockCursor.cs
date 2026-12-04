@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 
 namespace ImeBadge;
@@ -18,7 +19,9 @@ public readonly record struct BlockHit(Rectangle Rect, int Color, int Candidates
 /// <item>왼쪽·오른쪽 변이 같은 색으로 아래로 이어지는 만큼이 높이다. 아랫변도 대부분 같은 색이고, 그 아래 줄과 양옆 바깥은 대부분 다른 색이다.</item>
 /// <item>크기가 글자 한 칸(넓은 글자는 두 칸)답고, 안쪽의 절반 이상이 그 색이며(속이 빈 사각형은 포커스 없는 창의 커서다), 둘레와 충분히 다르다.</item>
 /// </list>
-/// 여럿이면 지난번 커서와 같은 색 → 지난번 자리에서 가까운 것 → 화면에서 가장 아래(프롬프트는 보통 쓰는 줄 중 맨 아래) 순서로 고른다.
+/// 여럿이면 화면에 가장 많이 보이는 색(글자색. 커서는 대개 글자색이다) → 지난번 커서와 같은 색 → 지난번 자리에서 가까운 것 →
+/// 화면에서 가장 아래(프롬프트는 보통 쓰는 줄 중 맨 아래) 순서로 고른다. 글자색을 먼저 보는 것은 진행 막대의 채운 칸처럼
+/// 모양만 커서와 같은 덩어리(Claude Code 상태줄의 회색 칸)가 프롬프트보다 아래에 있어도 고르지 않으려고다.
 /// 막대(|)·밑줄 모양 커서는 찾지 않는다(글자의 세로획과 가릴 수 없다).
 /// </summary>
 public static class BlockCursor
@@ -48,9 +51,7 @@ public static class BlockCursor
         int maxWidth = (int)(MaxHeight * MaxAspect);
         // 배경색으로 둘러싸인 칸 크기의 구멍(속이 빈 커서·네모 글자 안쪽)도 모양은 같다. 커서는 배경색으로 그리지 않으므로 뺀다.
         int background = DominantColor(pixels, width * height);
-        Rectangle best = default;
-        int bestColor = 0, count = 0;
-        double bestScore = double.MaxValue;
+        var found = new List<(Rectangle Rect, int Color)>();
 
         for (int y = 0; y + MinHeight <= height; y++)
         {
@@ -66,12 +67,42 @@ public static class BlockCursor
                 if (y > 0 && SameInRow(pixels, width, y - 1, x0, w, color) > w * MaxOutsideSame) continue;   // 윗변이 아니다
                 if (Block(pixels, width, height, x0, y, w, color) is not { } rect) continue;
 
-                count++;
-                double score = Score(rect, color, previous, previousColor);
-                if (score < bestScore) { bestScore = score; best = rect; bestColor = color; }
+                found.Add((rect, color));
             }
         }
-        return count == 0 ? null : new BlockHit(best, bestColor, count);
+        if (found.Count == 0) return null;
+
+        int? textColor = MostSeenColor(pixels, width * height, found);
+        Rectangle best = default;
+        int bestColor = 0;
+        double bestScore = double.MaxValue;
+        foreach (var (rect, color) in found)
+        {
+            double score = Score(rect, color, previous, previousColor) + (textColor is { } tc && tc != color ? 2e9 : 0);
+            if (score < bestScore) { bestScore = score; best = rect; bestColor = color; }
+        }
+        return new BlockHit(best, bestColor, found.Count);
+    }
+
+    /// <summary>후보 색이 둘 이상이면 그중 이미지에 가장 많이 보이는 색(글자색일 가능성이 크다). 하나뿐이면 고를 것이 없어 null.</summary>
+    static int? MostSeenColor(ReadOnlySpan<int> px, int length, List<(Rectangle Rect, int Color)> found)
+    {
+        var colors = new List<int>();
+        foreach (var (_, color) in found) if (!colors.Contains(color)) colors.Add(color);
+        if (colors.Count < 2) return null;
+        // 후보 색은 몇 개뿐이라 사전보다 배열을 차례로 비교하는 편이 빠르다. 창 전체를 세면 느려(4K 창에서 수십 ms) 표본만 센다.
+        // 글자색은 화면의 수천 픽셀이라 20만 표본이면 진행 막대 몇 칸과 충분히 가려진다.
+        var palette = colors.ToArray();
+        var counts = new long[palette.Length];
+        int step = Math.Max(1, length / 200_000) | 1;   // 홀수 간격이라 줄마다 같은 열만 세지 않는다
+        for (int i = 0; i < length; i += step)
+        {
+            int c = px[i] & Rgb;
+            for (int k = 0; k < palette.Length; k++) if (palette[k] == c) { counts[k]++; break; }
+        }
+        int best = 0;
+        for (int k = 1; k < palette.Length; k++) if (counts[k] > counts[best]) best = k;
+        return palette[best];
     }
 
     /// <summary>
@@ -126,9 +157,15 @@ public static class BlockCursor
     {
         int x1 = x0 + w - 1;
         int bottom = y;
-        while (bottom + 1 < height && bottom + 1 - y < MaxHeight &&
-               (px[(bottom + 1) * width + x0] & Rgb) == color && (px[(bottom + 1) * width + x1] & Rgb) == color)
+        // 커서 안의 글자 획이 한쪽 변에 닿을 수 있다(Geist Mono 의 P 는 오른쪽 변까지 뚫는다). 양쪽 변 중 하나가 이어지거나
+        // 그 줄의 절반 이상이 커서 색이면 아직 커서 안이다.
+        while (bottom + 1 < height && bottom + 1 - y < MaxHeight)
+        {
+            int next = (bottom + 1) * width;
+            bool edge = (px[next + x0] & Rgb) == color || (px[next + x1] & Rgb) == color;
+            if (!edge && SameInRow(px, width, bottom + 1, x0, w, color) < w * MinFill) break;
             bottom++;
+        }
         int h = bottom - y + 1;
         if (h < MinHeight || h > MaxHeight) return null;
         double aspect = (double)w / h;
