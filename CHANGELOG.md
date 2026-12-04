@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [1.19.0] - 2026-12-04
+
 ### 추가
 
 - 실험 기능 **herdr 커서를 화면에서 찾기**(기본 꺼짐). herdr-app 은 커서 위치를 Windows 에 알려 주지 않아(Win32 caret·UI Automation 없음)
@@ -760,7 +762,9 @@ Caps Lock 표시, Windows Terminal·UWP 앱의 한/영 판정(TSF), 타이핑을
 
 `git log` 를 참고하세요. (배지 렌더러, 트레이 메뉴, 트리밍된 self-contained exe, GitHub Actions 빌드, WinForms 어셈블리 통째 보존)
 
-[Unreleased]: https://github.com/kimch0627/windows-ime-badge/compare/v1.18.0...HEAD
+[Unreleased]: https://github.com/kimch0627/windows-ime-badge/compare/v1.19.0...HEAD
+[1.19.0]: https://github.com/kimch0627/windows-ime-badge/compare/v1.18.1...v1.19.0
+[1.18.1]: https://github.com/kimch0627/windows-ime-badge/compare/v1.18.0...v1.18.1
 [1.18.0]: https://github.com/kimch0627/windows-ime-badge/compare/v1.17.3...v1.18.0
 [1.17.3]: https://github.com/kimch0627/windows-ime-badge/compare/v1.17.2...v1.17.3
 [1.17.2]: https://github.com/kimch0627/windows-ime-badge/compare/v1.17.1...v1.17.2
