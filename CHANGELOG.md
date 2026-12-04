@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [1.19.1] - 2026-12-04
+
 ### 고침
 
 - 실험 기능 **herdr 커서를 화면에서 찾기**에서 Claude Code 같은 프로그램의 상태줄 진행 막대 칸을 커서로 잘못 보고
@@ -768,7 +770,8 @@ Caps Lock 표시, Windows Terminal·UWP 앱의 한/영 판정(TSF), 타이핑을
 
 `git log` 를 참고하세요. (배지 렌더러, 트레이 메뉴, 트리밍된 self-contained exe, GitHub Actions 빌드, WinForms 어셈블리 통째 보존)
 
-[Unreleased]: https://github.com/kimch0627/windows-ime-badge/compare/v1.19.0...HEAD
+[Unreleased]: https://github.com/kimch0627/windows-ime-badge/compare/v1.19.1...HEAD
+[1.19.1]: https://github.com/kimch0627/windows-ime-badge/compare/v1.19.0...v1.19.1
 [1.19.0]: https://github.com/kimch0627/windows-ime-badge/compare/v1.18.1...v1.19.0
 [1.18.1]: https://github.com/kimch0627/windows-ime-badge/compare/v1.18.0...v1.18.1
 [1.18.0]: https://github.com/kimch0627/windows-ime-badge/compare/v1.17.3...v1.18.0
