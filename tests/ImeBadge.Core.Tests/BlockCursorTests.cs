@@ -191,6 +191,53 @@ public sealed class BlockCursorTests
         Assert.Equal(new Rectangle(100, 100, 9, 20), hit?.Rect);
     }
 
+    // Measured in herdr on 2026-12-05, on a nearly empty screen: Claude Code's status line with "5시간 한도" (#0087ff) and
+    // "7일 한도" (#875fff, two cells) bars over a #303030 track, and "Effort" in the same purple. The cursor colour covered
+    // fewer pixels (323) than the purple (433), so the most-seen-colour rule alone picked the 7-day bar.
+    const int Hour5 = 0x0087FF, Day7 = 0x875FFF;
+
+    static int[] NearlyEmptyScreenWithLimitBars()
+    {
+        var px = Canvas();
+        Glyphs(px, 10, 20, 6, Fg);
+        Fill(px, 100, 20, 8, 18, Fg);              // the cursor after a short prompt
+        Fill(px, 40, 120, 8, 18, Hour5);           // 5-hour bar: one cell, then the track
+        Fill(px, 48, 120, 120, 18, BarTrack);
+        Fill(px, 40, 140, 16, 18, Day7);           // 7-day bar: two cells, then the track
+        Fill(px, 56, 140, 112, 18, BarTrack);
+        Fill(px, 200, 60, 30, 6, Day7);            // "Effort" pips and other purple text
+        Fill(px, 240, 60, 20, 6, Day7);
+        return px;
+    }
+
+    [Fact]
+    public void Scan_MarksProgressBarCellsAndNotTheCursor()
+    {
+        var found = BlockCursor.Scan(NearlyEmptyScreenWithLimitBars(), W, H);
+
+        Assert.Equal(3, found.Count);
+        Assert.Contains(new BlockCandidate(new Rectangle(100, 20, 8, 18), Fg, false), found);
+        Assert.Contains(new BlockCandidate(new Rectangle(40, 120, 8, 18), Hour5, true), found);
+        Assert.Contains(new BlockCandidate(new Rectangle(40, 140, 16, 18), Day7, true), found);
+    }
+
+    [Fact]
+    public void Scan_DoesNotMarkACursorBetweenLetters()
+    {
+        var px = Canvas();
+        Glyphs(px, 10, 50, 10, Fg);
+        Fill(px, 100, 50, 9, 17, Fg);              // over the 11th letter, more letters follow
+        Glyphs(px, 109, 50, 5, Fg);
+
+        Assert.False(Assert.Single(BlockCursor.Scan(px, W, H)).Bar);
+    }
+
+    [Fact]
+    public void PrefersTheCursorOverABarWhoseColourIsMoreCommon()
+    {
+        Assert.Equal(new Rectangle(100, 20, 8, 18), BlockCursor.Find(NearlyEmptyScreenWithLimitBars(), W, H)?.Rect);
+    }
+
     [Fact]
     public void FindsWideCursorOverCjkCharacter()
     {
