@@ -66,7 +66,7 @@ sealed class SettingsForm : Form
     Label _hangulHex = null!, _englishHex = null!;
     ToggleSwitch _autostartBox = null!, _fullscreen = null!, _hotkey = null!, _updates = null!, _trayStateBox = null!, _animate = null!, _capsLock = null!, _shiftHold = null!,
         _shiftNow = null!, _insert = null!, _sonar = null!, _sonarSwitch = null!, _focusSteal = null!, _selection = null!,
-        _password = null!, _keepMode = null!, _herdrCaret = null!;
+        _password = null!, _keepMode = null!;
     HotkeyBox _hotkeyBox = null!, _sonarHotkeyBox = null!;
     PreviewPanel _preview = null!;
     SettingsCard _previewCard = null!;
@@ -715,9 +715,6 @@ sealed class SettingsForm : Form
         var onSwitch = Card(Glyphs.Switch, "exp.sonarOnSwitch", action: _sonarSwitch);
         onSwitch.Indent = 1;
         page.Controls.Add(onSwitch);
-
-        _herdrCaret = Toggle(v => { _draft.HerdrScreenCaret = v; Touch(); });
-        page.Controls.Add(Card(Glyphs.Preview, "exp.herdrCaret", action: _herdrCaret));
 
         page.Controls.Add(Section("section.exp.typing"));
         _keepMode = Toggle(v => { _draft.KeepImeMode = v; Touch(); });
@@ -1409,7 +1406,6 @@ sealed class SettingsForm : Form
         _selection.Checked = _draft.ShowSelection;
         _password.Checked = _draft.PasswordWarning;
         _keepMode.Checked = _draft.KeepImeMode;
-        _herdrCaret.Checked = _draft.HerdrScreenCaret;
         SyncExperimentalEnabled();
         ReloadExcluded();
         _trackMissed.Checked = _draft.TrackMissedApps;
