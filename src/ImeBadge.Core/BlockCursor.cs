@@ -8,6 +8,12 @@ namespace ImeBadge;
 public readonly record struct BlockHit(Rectangle Rect, int Color, int Candidates);
 
 /// <summary>
+/// One cursor-shaped block in an image. <paramref name="Bar"/>: a column right beside it is filled with one other colour, as with the
+/// filled cell of a progress bar and its track, so it is most likely not the cursor.
+/// </summary>
+public readonly record struct BlockCandidate(Rectangle Rect, int Color, bool Bar);
+
+/// <summary>
 /// 화면 이미지에서 터미널의 블록 커서(글자 한 칸 크기의 꽉 찬 사각형)를 찾는다. 커서 위치를 Windows 에 알려 주지 않는 앱
 /// (herdr-app: Win32 caret 도, UI Automation 도 없다)의 마지막 수단이다.
 /// <para>
@@ -19,9 +25,10 @@ public readonly record struct BlockHit(Rectangle Rect, int Color, int Candidates
 /// <item>왼쪽·오른쪽 변이 같은 색으로 아래로 이어지는 만큼이 높이다. 아랫변도 대부분 같은 색이고, 그 아래 줄과 양옆 바깥은 대부분 다른 색이다.</item>
 /// <item>크기가 글자 한 칸(넓은 글자는 두 칸)답고, 안쪽의 절반 이상이 그 색이며(속이 빈 사각형은 포커스 없는 창의 커서다), 둘레와 충분히 다르다.</item>
 /// </list>
-/// 여럿이면 화면에 가장 많이 보이는 색(글자색. 커서는 대개 글자색이다) → 지난번 커서와 같은 색 → 지난번 자리에서 가까운 것 →
-/// 화면에서 가장 아래(프롬프트는 보통 쓰는 줄 중 맨 아래) 순서로 고른다. 글자색을 먼저 보는 것은 진행 막대의 채운 칸처럼
-/// 모양만 커서와 같은 덩어리(Claude Code 상태줄의 회색 칸)가 프롬프트보다 아래에 있어도 고르지 않으려고다.
+/// 바로 옆 세로줄이 다른 한 가지 색으로 채워진 덩어리는 진행 막대의 채운 칸(옆에 막대의 빈 부분이 이어진다. Claude Code 상태줄의
+/// 한도·Render 막대)으로 보고 <see cref="BlockCandidate.Bar"/> 로 표시한다. 커서 옆은 배경이거나 가는 글자 획이다.
+/// <see cref="Find"/> 는 한 장만 보고 고른다: 막대가 아닌 것 → 화면에 가장 많이 보이는 색(글자색) → 지난번 커서와 같은 색 →
+/// 지난번 자리에서 가까운 것 → 화면에서 가장 아래 순서. 여러 장을 이어 보며 깜빡임·움직임으로 고르는 것은 <see cref="CursorTracker"/> 다.
 /// 막대(|)·밑줄 모양 커서는 찾지 않는다(글자의 세로획과 가릴 수 없다).
 /// </summary>
 public static class BlockCursor
@@ -37,6 +44,8 @@ public static class BlockCursor
     const double MinBottomRow = 0.8;
     /// <summary>둘레 색과의 최소 차이(R·G·B 차이의 합). 배경과 거의 같은 색 덩어리는 커서가 아니다.</summary>
     const int MinContrast = 90;
+    /// <summary>옆 세로줄에서 한 가지 색이어야 하는 비율. 넘으면 진행 막대의 채운 칸으로 본다.</summary>
+    const double BarSide = 0.8;
 
     const int Rgb = 0xFFFFFF;
 
@@ -45,13 +54,34 @@ public static class BlockCursor
     /// <param name="previousColor">지난번 커서 색(0xRRGGBB). 여럿일 때 같은 색을 먼저 고른다.</param>
     public static BlockHit? Find(ReadOnlySpan<int> pixels, int width, int height, Rectangle? previous = null, int? previousColor = null)
     {
+        var found = Scan(pixels, width, height);
+        if (found.Count == 0) return null;
+
+        int? textColor = MostSeenColor(pixels, width * height, found);
+        Rectangle best = default;
+        int bestColor = 0;
+        double bestScore = double.MaxValue;
+        foreach (var (rect, color, bar) in found)
+        {
+            double score = Score(rect, color, previous, previousColor)
+                + (textColor is { } tc && tc != color ? 2e9 : 0)
+                + (bar ? 4e9 : 0);
+            if (score < bestScore) { bestScore = score; best = rect; bestColor = color; }
+        }
+        return new BlockHit(best, bestColor, found.Count);
+    }
+
+    /// <summary>이미지 안의 커서 모양 덩어리를 모두. 위에서 아래, 왼쪽에서 오른쪽 순서.</summary>
+    /// <param name="pixels">위에서 아래로, 한 줄에 <paramref name="width"/> 픽셀(0xAARRGGBB, 알파는 보지 않는다).</param>
+    public static List<BlockCandidate> Scan(ReadOnlySpan<int> pixels, int width, int height)
+    {
         if (width <= 0 || height <= 0 || pixels.Length < (long)width * height)
             throw new ArgumentException("pixel buffer is smaller than width × height", nameof(pixels));
 
         int maxWidth = (int)(MaxHeight * MaxAspect);
         // 배경색으로 둘러싸인 칸 크기의 구멍(속이 빈 커서·네모 글자 안쪽)도 모양은 같다. 커서는 배경색으로 그리지 않으므로 뺀다.
         int background = DominantColor(pixels, width * height);
-        var found = new List<(Rectangle Rect, int Color)>();
+        var found = new List<BlockCandidate>();
 
         for (int y = 0; y + MinHeight <= height; y++)
         {
@@ -67,28 +97,30 @@ public static class BlockCursor
                 if (y > 0 && SameInRow(pixels, width, y - 1, x0, w, color) > w * MaxOutsideSame) continue;   // 윗변이 아니다
                 if (Block(pixels, width, height, x0, y, w, color) is not { } rect) continue;
 
-                found.Add((rect, color));
+                bool bar = FilledColumn(pixels, width, rect.X - 1, rect, background) || FilledColumn(pixels, width, rect.Right, rect, background);
+                found.Add(new BlockCandidate(rect, color, bar));
             }
         }
-        if (found.Count == 0) return null;
+        return found;
+    }
 
-        int? textColor = MostSeenColor(pixels, width * height, found);
-        Rectangle best = default;
-        int bestColor = 0;
-        double bestScore = double.MaxValue;
-        foreach (var (rect, color) in found)
-        {
-            double score = Score(rect, color, previous, previousColor) + (textColor is { } tc && tc != color ? 2e9 : 0);
-            if (score < bestScore) { bestScore = score; best = rect; bestColor = color; }
-        }
-        return new BlockHit(best, bestColor, found.Count);
+    /// <summary>
+    /// <paramref name="x"/> 세로줄의 <paramref name="rect"/> 높이만큼이 배경이 아닌 한 가지 색으로 거의 다 채워졌는가.
+    /// 진행 막대의 채운 칸 옆에는 막대의 빈 부분(다른 색으로 채운 띠)이 붙는다. 커서 옆은 배경이거나, 글자라면 가는 획과 그 사이 배경이다.
+    /// </summary>
+    static bool FilledColumn(ReadOnlySpan<int> px, int width, int x, Rectangle rect, int background)
+    {
+        if (x < 0 || x >= width) return false;
+        int color = px[(rect.Y + rect.Height / 2) * width + x] & Rgb;
+        if (color == background) return false;
+        return SameInColumn(px, width, x, rect.Y, rect.Height, color) >= rect.Height * BarSide;
     }
 
     /// <summary>후보 색이 둘 이상이면 그중 이미지에 가장 많이 보이는 색(글자색일 가능성이 크다). 하나뿐이면 고를 것이 없어 null.</summary>
-    static int? MostSeenColor(ReadOnlySpan<int> px, int length, List<(Rectangle Rect, int Color)> found)
+    static int? MostSeenColor(ReadOnlySpan<int> px, int length, List<BlockCandidate> found)
     {
         var colors = new List<int>();
-        foreach (var (_, color) in found) if (!colors.Contains(color)) colors.Add(color);
+        foreach (var (_, color, _) in found) if (!colors.Contains(color)) colors.Add(color);
         if (colors.Count < 2) return null;
         // 후보 색은 몇 개뿐이라 사전보다 배열을 차례로 비교하는 편이 빠르다. 창 전체를 세면 느려(4K 창에서 수십 ms) 표본만 센다.
         // 글자색은 화면의 수천 픽셀이라 20만 표본이면 진행 막대 몇 칸과 충분히 가려진다.
