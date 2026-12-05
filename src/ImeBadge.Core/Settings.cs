@@ -119,11 +119,6 @@ public sealed class Settings
     /// </summary>
     public bool KeepImeMode { get; set; }
     /// <summary>
-    /// herdr 커서를 화면에서 찾기: 커서 위치를 Windows 에 알려 주지 않는 herdr-app 에서 창을 캡처해 그려진 블록 커서를 찾고 배지를 그 옆에 둔다
-    /// (<see cref="BlockCursor"/>). 끄면 herdr 창 안쪽 왼쪽 아래에 둔다. 캡처한 화면은 메모리에서만 보고 저장하지 않는다.
-    /// </summary>
-    public bool HerdrScreenCaret { get; set; }
-    /// <summary>
     /// 경고·안내 말풍선 크기(%). 0 이면 자동(배지 크기와 Windows 텍스트 크기를 따른다, <see cref="CalloutStyle.Scale"/>).
     /// 구버전은 모르는 항목으로 무시한다.
     /// </summary>
@@ -222,7 +217,6 @@ public sealed class Settings
         ShowSelection = other.ShowSelection;
         PasswordWarning = other.PasswordWarning;
         KeepImeMode = other.KeepImeMode;
-        HerdrScreenCaret = other.HerdrScreenCaret;
         HideOnFullscreen = other.HideOnFullscreen;
         ExcludedProcesses = new List<string>(other.ExcludedProcesses);
         TrackMissedApps = other.TrackMissedApps;

@@ -8,7 +8,7 @@ namespace ImeBadge;
 
 /// <summary>
 /// 커서 위치를 Windows 에 전혀 알려 주지 않는 앱(herdr-app: Win32 caret 도, UI Automation 요소도, IME 조합 창 위치도 없다)에서
-/// 창을 캡처해 그 안에 그려진 블록 커서를 찾는다(<see cref="BlockCursor"/>). 실험 기능 "herdr 커서를 화면에서 찾기" 를 켰을 때만 쓴다.
+/// 창을 캡처해 그 안에 그려진 블록 커서를 찾는다(<see cref="BlockCursor"/>). herdr-app 에서 다른 방법으로 커서를 못 찾았을 때 늘 쓴다.
 /// <para>
 /// 캡처는 <c>PrintWindow(PW_CLIENTONLY | PW_RENDERFULLCONTENT)</c> 로 그 창 자신의 내용만 얻는다. 화면을 그대로 복사하면 위에 떠 있는
 /// 우리 배지와 다른 창까지 담겨 커서로 잘못 볼 수 있다. 픽셀은 메모리에서만 보고 저장하지 않는다.
