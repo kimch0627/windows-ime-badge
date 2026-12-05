@@ -71,6 +71,55 @@ public sealed class CursorTrackerTests
     }
 
     [Fact]
+    public void AMoveRightAfterAKeyPressIsTheCursor()
+    {
+        var t = new CursorTracker();
+        var typedOne = Cell(109, 200);
+        t.Next(new List<BlockCandidate> { Cursor, Block }, Window, 0, keyMs: long.MinValue);
+        var pick = t.Next(new List<BlockCandidate> { typedOne, Block }, Window, 200, keyMs: 150);
+
+        Assert.Equal(typedOne.Rect, pick.Rect);
+        Assert.True(pick.Confirmed);
+        Assert.Equal("move", pick.Why);
+    }
+
+    [Fact]
+    public void ABlockThatMovesWithoutAKeyPressIsNotTheCursor()
+    {
+        // A spinner or animation a program draws moves by itself; the cursor moves when the user types.
+        var t = new CursorTracker();
+        t.Next(new List<BlockCandidate> { Cursor, Block }, Window, 0, keyMs: long.MinValue);
+        var pick = t.Next(new List<BlockCandidate> { Cursor, Cell(309, 400, Blue) }, Window, 200, keyMs: long.MinValue);
+
+        Assert.Null(pick.Rect);
+        Assert.Equal("ambiguous", pick.Why);
+    }
+
+    [Fact]
+    public void AKeyPressedBeforeTheEarlierCaptureDoesNotCount()
+    {
+        var t = new CursorTracker();
+        t.Next(new List<BlockCandidate> { Cursor, Block }, Window, 1000, keyMs: 500);
+        var pick = t.Next(new List<BlockCandidate> { Cursor, Cell(309, 400, Blue) }, Window, 1200, keyMs: 500);
+
+        Assert.False(pick.Confirmed);
+        Assert.NotEqual("move", pick.Why);
+    }
+
+    [Fact]
+    public void ForAWhileAfterTheKeyTheRedrawStillCounts()
+    {
+        // The key was pressed just before the earlier capture, but the app drew the moved cursor only afterwards.
+        var t = new CursorTracker();
+        var typedOne = Cell(109, 200);
+        t.Next(new List<BlockCandidate> { Cursor, Block }, Window, 1000, keyMs: 960);
+        var pick = t.Next(new List<BlockCandidate> { typedOne, Block }, Window, 1200, keyMs: 960);
+
+        Assert.Equal(typedOne.Rect, pick.Rect);
+        Assert.Equal("move", pick.Why);
+    }
+
+    [Fact]
     public void MovingAfterABlinkStillCounts()
     {
         var t = new CursorTracker();
