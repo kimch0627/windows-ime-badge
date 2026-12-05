@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [1.20.1] - 2026-12-05
+
 ### 개선
 
 - **herdr 커서 찾기**: 화면에서 움직인 칸은 그 사이에 키를 눌렀을 때만 커서로 봅니다. Claude Code 가 작업하는 동안 도는 스피너처럼
@@ -792,7 +794,8 @@ Caps Lock 표시, Windows Terminal·UWP 앱의 한/영 판정(TSF), 타이핑을
 
 `git log` 를 참고하세요. (배지 렌더러, 트레이 메뉴, 트리밍된 self-contained exe, GitHub Actions 빌드, WinForms 어셈블리 통째 보존)
 
-[Unreleased]: https://github.com/kimch0627/windows-ime-badge/compare/v1.20.0...HEAD
+[Unreleased]: https://github.com/kimch0627/windows-ime-badge/compare/v1.20.1...HEAD
+[1.20.1]: https://github.com/kimch0627/windows-ime-badge/compare/v1.20.0...v1.20.1
 [1.20.0]: https://github.com/kimch0627/windows-ime-badge/compare/v1.19.2...v1.20.0
 [1.19.2]: https://github.com/kimch0627/windows-ime-badge/compare/v1.19.1...v1.19.2
 [1.19.1]: https://github.com/kimch0627/windows-ime-badge/compare/v1.19.0...v1.19.1
