@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [1.20.0] - 2026-12-05
+
 ### 변경
 
 - **herdr 커서를 화면에서 찾기**가 실험 기능에서 정식 기능이 되었습니다. 설정 없이 늘 켜져 있어, herdr-app 에서는 배지가 처음부터
@@ -784,7 +786,8 @@ Caps Lock 표시, Windows Terminal·UWP 앱의 한/영 판정(TSF), 타이핑을
 
 `git log` 를 참고하세요. (배지 렌더러, 트레이 메뉴, 트리밍된 self-contained exe, GitHub Actions 빌드, WinForms 어셈블리 통째 보존)
 
-[Unreleased]: https://github.com/kimch0627/windows-ime-badge/compare/v1.19.2...HEAD
+[Unreleased]: https://github.com/kimch0627/windows-ime-badge/compare/v1.20.0...HEAD
+[1.20.0]: https://github.com/kimch0627/windows-ime-badge/compare/v1.19.2...v1.20.0
 [1.19.2]: https://github.com/kimch0627/windows-ime-badge/compare/v1.19.1...v1.19.2
 [1.19.1]: https://github.com/kimch0627/windows-ime-badge/compare/v1.19.0...v1.19.1
 [1.19.0]: https://github.com/kimch0627/windows-ime-badge/compare/v1.18.1...v1.19.0
