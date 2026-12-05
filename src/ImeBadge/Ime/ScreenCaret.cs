@@ -35,10 +35,17 @@ static class ScreenCaret
     /// </summary>
     sealed record Capture(List<BlockCandidate> Candidates, Rectangle? Preedit, int Width, int Height, long Ms);
 
-    // 지금 보는 창과 그 창의 커서 기록(깜빡임·움직임으로 커서를 확인한다). UI 스레드에서만 읽고 쓴다.
+    // 창마다의 커서 기록(깜빡임·움직임으로 커서를 확인한다). 다른 앱에 갔다 돌아와도 확인된 커서를 이어 쓴다. UI 스레드에서만 읽고 쓴다.
     // 창이 움직여도 맞게 화면 좌표는 매번 다시 구한다.
-    static IntPtr _window;
-    static CursorTracker _tracker = new();
+    static readonly Dictionary<IntPtr, CursorTracker> Trackers = new();
+    /// <summary>기억하는 창 수의 한도. 넘으면 닫힌 창부터, 그래도 많으면 모두 잊는다.</summary>
+    const int MaxTrackers = 16;
+
+    // 키 입력 알아채기(키보드 훅 없이). GetLastInputInfo 는 키보드와 마우스를 가리지 않으므로, 마지막 입력 시각이 바뀌었는데
+    // 마우스가 그 자리이고 버튼도 안 눌려 있으면 키를 누른 것으로 본다. 휠만 굴린 것도 섞이지만 그때는 화면 전체가 움직여 커서로 확인되지 않는다.
+    static long _seenInput = long.MinValue;
+    static Point _seenMouse;
+    static long _keyMs = long.MinValue;
 
     // 캡처 버퍼. 작업 스레드마다 하나(오래 묶여 버려진 스레드가 아직 쓰는 중에 새 스레드가 돌 수 있다). 창 크기가 바뀌면 다시 만든다.
     [ThreadStatic] static int[]? _pixels;
@@ -46,8 +53,9 @@ static class ScreenCaret
     /// <summary><paramref name="hwnd"/> 창 안의 블록 커서를 화면 좌표로. 못 찾거나 어느 것인지 확신하지 못하면 null.</summary>
     public static Rectangle? Find(IntPtr hwnd, StringBuilder? dump)
     {
-        if (hwnd != _window) { _window = hwnd; _tracker = new CursorTracker(); }
-        Rectangle? near = _tracker.Last;
+        var tracker = TrackerFor(hwnd);
+        NoteKeys();
+        Rectangle? near = tracker.Last;
         var outcome = Worker.Run(() => Grab(hwnd, near), out var capture);
         long now = Environment.TickCount64;
 
@@ -60,18 +68,44 @@ static class ScreenCaret
                 DeadlineWorker<Capture?>.Outcome.Busy => " screen:busy",
                 _ => " screen:nocapture",
             });
-            return Answer(hwnd, _tracker.Hold(now), 0, dump);
+            return Answer(hwnd, tracker.Hold(now), 0, dump);
         }
 
-        var pick = _tracker.Next(capture.Candidates, new Size(capture.Width, capture.Height), now);
+        var pick = tracker.Next(capture.Candidates, new Size(capture.Width, capture.Height), now, _keyMs);
         // 한글을 조합하는 동안은 블록 커서가 없고 조합 중인 글자에 밑줄만 있다.
         if (pick.Source != CursorSource.Seen && capture.Preedit is { } underline)
         {
-            _tracker.Preedit(underline, now);
+            tracker.Preedit(underline, now);
             dump?.Append($" caret:screen-preedit({underline.X},{underline.Y},{underline.Width}x{underline.Height})");
             return ToScreen(hwnd, underline);
         }
         return Answer(hwnd, pick, capture.Candidates.Count, dump);
+    }
+
+    static CursorTracker TrackerFor(IntPtr hwnd)
+    {
+        if (Trackers.TryGetValue(hwnd, out var tracker)) return tracker;
+        if (Trackers.Count >= MaxTrackers)
+        {
+            foreach (var old in new List<IntPtr>(Trackers.Keys))
+                if (!Native.IsWindow(old)) Trackers.Remove(old);
+            if (Trackers.Count >= MaxTrackers) Trackers.Clear();
+        }
+        return Trackers[hwnd] = new CursorTracker();
+    }
+
+    /// <summary>지난번 뒤에 키를 눌렀으면 그 시각을 <see cref="_keyMs"/> 에 적는다.</summary>
+    static void NoteKeys()
+    {
+        long input = Native.LastInputMs();
+        var mouse = System.Windows.Forms.Control.MousePosition;
+        // 시각은 두 시계의 차로 구해 1ms 쯤 흔들릴 수 있어 그만큼은 바뀐 것으로 보지 않는다.
+        if (input != long.MinValue && (_seenInput == long.MinValue || input > _seenInput + 5))
+        {
+            if (_seenInput != long.MinValue && mouse == _seenMouse && !Native.IsMouseButtonDown()) _keyMs = input;
+            _seenInput = input;
+        }
+        _seenMouse = mouse;
     }
 
     static Rectangle? Answer(IntPtr hwnd, CursorPick pick, int candidates, StringBuilder? dump)
